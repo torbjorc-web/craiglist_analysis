@@ -1,0 +1,160 @@
+# Load libraries
+import pandas as pd
+import numpy as np
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+
+
+# Set seed
+np.random.seed(1)
+
+
+# Import data
+housing = pd.read_csv('craigslist.csv')
+
+
+# ============ TASKS 1-3: Fit Models ============
+
+# Fit model1
+model1 = smf.ols(formula='price ~ type + sqfeet + beds + baths', data=housing).fit()
+
+
+# Fit model2
+model2 = smf.ols(formula='price ~ type + sqfeet + beds + baths + comes_furnished + laundry_options + parking_options + smoking_allowed', data=housing).fit()
+
+
+# Fit model3
+model3 = smf.ols(formula='price ~ type + sqfeet + beds + baths + comes_furnished + laundry_options + parking_options + smoking_allowed + cats_allowed + dogs_allowed', data=housing).fit()
+
+
+# ============ TASK 14: Improved Model with Interactions and Polynomials ============
+
+# Create interaction and polynomial terms
+housing['sqfeet_squared'] = housing['sqfeet'] ** 2
+housing['sqfeet_beds'] = housing['sqfeet'] * housing['beds']
+
+# Fit model4 (improved model with additional terms)
+model4 = smf.ols(formula='price ~ type + sqfeet + beds + baths + comes_furnished + laundry_options + parking_options + smoking_allowed + cats_allowed + dogs_allowed + sqfeet_squared + sqfeet_beds', data=housing).fit()
+
+
+# ============ TASKS 4-5: R-squared and Adjusted R-squared ============
+
+# Print R-squared for all models
+print("R-squared for model1:", model1.rsquared)
+print("R-squared for model2:", model2.rsquared)
+print("R-squared for model3:", model3.rsquared)
+print("R-squared for model4:", model4.rsquared)
+
+
+# Print adjusted R-squared for all models
+print("Adjusted R-squared for model1:", model1.rsquared_adj)
+print("Adjusted R-squared for model2:", model2.rsquared_adj)
+print("Adjusted R-squared for model3:", model3.rsquared_adj)
+print("Adjusted R-squared for model4:", model4.rsquared_adj)
+
+
+# ============ TASK 6: F-test comparing model2 and model3 ============
+
+# Run an F test comparing model2 and model3
+anova_results = anova_lm(model2, model3)
+print(anova_results)
+
+
+# ============ TASKS 7-9: Log-likelihood, AIC, BIC ============
+
+# Print log likelihood for all models
+print("Log-likelihood for model1:", model1.llf)
+print("Log-likelihood for model2:", model2.llf)
+print("Log-likelihood for model3:", model3.llf)
+print("Log-likelihood for model4:", model4.llf)
+
+
+# Print AIC for all models
+print("AIC for model1:", model1.aic)
+print("AIC for model2:", model2.aic)
+print("AIC for model3:", model3.aic)
+print("AIC for model4:", model4.aic)
+
+
+# Print BIC for all models
+print("BIC for model1:", model1.bic)
+print("BIC for model2:", model2.bic)
+print("BIC for model3:", model3.bic)
+print("BIC for model4:", model4.bic)
+
+
+# ============ TASKS 10-12: Out-of-Sample Prediction ============
+
+# Split housing data
+indices = range(len(housing))
+s = int(0.8*len(indices))
+train_ind = np.random.choice(indices, size = s, replace = False)
+test_ind = list(set(indices) - set(train_ind))
+housing_train = housing.iloc[train_ind]
+housing_test = housing.iloc[test_ind]
+
+
+# Re-fit model2 with training data
+model2_train = smf.ols(formula='price ~ type + sqfeet + beds + baths + comes_furnished + laundry_options + parking_options + smoking_allowed', data=housing_train).fit()
+
+
+# Re-fit model3 with training data
+model3_train = smf.ols(formula='price ~ type + sqfeet + beds + baths + comes_furnished + laundry_options + parking_options + smoking_allowed + cats_allowed + dogs_allowed', data=housing_train).fit()
+
+
+# Re-fit model4 with training data (for Task 14 comparison)
+model4_train = smf.ols(formula='price ~ type + sqfeet + beds + baths + comes_furnished + laundry_options + parking_options + smoking_allowed + cats_allowed + dogs_allowed + sqfeet_squared + sqfeet_beds', data=housing_train).fit()
+
+
+# Calculate fitted values for test dataset based on model2_train
+fitted_mod2 = model2_train.predict(housing_test)
+
+
+# Calculate fitted values for test dataset based on model3_train
+fitted_mod3 = model3_train.predict(housing_test)
+
+
+# Calculate fitted values for test dataset based on model4_train (Task 14)
+fitted_mod4 = model4_train.predict(housing_test)
+
+
+# Calculate PRMSE for model2
+prmse_mod2 = np.sqrt(np.mean((housing_test['price'] - fitted_mod2) ** 2))
+
+
+# Calculate PRMSE for model3
+prmse_mod3 = np.sqrt(np.mean((housing_test['price'] - fitted_mod3) ** 2))
+
+
+# Calculate PRMSE for model4 (Task 14)
+prmse_mod4 = np.sqrt(np.mean((housing_test['price'] - fitted_mod4) ** 2))
+
+
+# Print PRMSE for all models
+print("PRMSE for model2:", prmse_mod2)
+print("PRMSE for model3:", prmse_mod3)
+print("PRMSE for model4:", prmse_mod4)
+
+
+# ============ TASK 14: Compare Improved Model ============
+
+print("\n=== Model Comparison Summary ===")
+
+# Find best model for each metric
+adj_r2_models = [model1.rsquared_adj, model2.rsquared_adj, model3.rsquared_adj, model4.rsquared_adj]
+aic_models = [model1.aic, model2.aic, model3.aic, model4.aic]
+bic_models = [model1.bic, model2.bic, model3.bic, model4.bic]
+prmse_models = [prmse_mod2, prmse_mod3, prmse_mod4]
+
+best_adj_r2 = np.argmax(adj_r2_models) + 1
+best_aic = np.argmin(aic_models) + 1
+best_bic = np.argmin(bic_models) + 1
+best_prmse = np.argmin(prmse_models) + 2  # +2 because PRMSE starts at model2
+
+print(f"Model with highest Adjusted R-squared: model{best_adj_r2}")
+print(f"Model with lowest AIC: model{best_aic}")
+print(f"Model with lowest BIC: model{best_bic}")
+print(f"Model with lowest PRMSE (best out-of-sample prediction): model{best_prmse}")
+
+print("\nModel4 improved terms: sqfeet_squared (polynomial), sqfeet_beds (interaction)")
